@@ -1,0 +1,48 @@
+name: AutoColdMail Optimizer
+
+on:
+  schedule:
+    - cron: '0 * * * *'  # Every hour
+  workflow_dispatch:       # Manual trigger
+
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Restore state
+        # Download previous state and results from artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: autocoldmail-state
+          path: .
+        continue-on-error: true  # First run won't have artifacts
+
+      - name: Run optimization cycle
+        env:
+          INSTANTLY_API_KEY: ${{ secrets.INSTANTLY_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python main.py
+
+      - name: Save state
+        # Upload state and results as artifacts for next run
+        uses: actions/upload-artifact@v4
+        with:
+          name: autocoldmail-state
+          path: |
+            state.json
+            results.tsv
+            leads/pool.csv
+          overwrite: true
+          retention-days: 90
